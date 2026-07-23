@@ -1,0 +1,37 @@
+# 编译产物
+*.o
+*.obj
+*.exe
+*.out
+final_bem
+bem5mw
+bem5mwT
+bem5mw_df
+sim600
+sim600_df
+cpu57
+cpu5mw
+bem_cpu
+verify5mw
+a.out
+
+# Python 缓存
+__pycache__/
+*.pyc
+*.pyo
+
+# 系统/编辑器
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# LaTeX 编译副产物(论文源不入库)
+*.aux
+*.bak*
+*.synctex.gz
+
+# 大数据/中间文件留服务器,不入库
+*.npz
+*.h5
+*.nc

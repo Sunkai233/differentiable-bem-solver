@@ -1,0 +1,1 @@
+{"N":10000000,"threads":384,"serial_s":4.24664,"omp_s":.04085,"serial_ns":424.6639,"omp_ns":4.0846,"serial_Meqs":2.355,"omp_Meqs":244.823,"nev_mean":15.739,"nev_max":29,"res_mean":1.076E-15,"res_max":2.007E-13,"ok6":100.000000,"ok9":100.000000,"ok12":100.000000,"err_mean":1.646E-15,"err_max":2.542E-14}

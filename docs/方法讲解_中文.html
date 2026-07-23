@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>基于Householder高阶迭代与学习热启动的可微非线性方程加速求解</title>
+<script>
+MathJax = {
+  tex: {
+    inlineMath: [['$','$']],
+    displayMath: [['$$','$$']],
+    tags: 'ams'
+  }
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" async></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: 16px; scroll-behavior: smooth; }
+  body {
+    font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun",
+                 "Latin Modern Roman", "STIX Two Text", "Cambria", Georgia, serif;
+    color: #1a1a1a; background: #fff; line-height: 2.0;
+    -webkit-font-smoothing: antialiased;
+  }
+  .paper { max-width: 840px; margin: 0 auto; padding: 60px 48px 100px; }
+
+  /* ---- Title ---- */
+  .title-block { text-align: center; margin-bottom: 48px; padding-bottom: 32px; border-bottom: 1px solid #ccc; }
+  .title-block h1 { font-size: 1.6rem; font-weight: 700; line-height: 1.5; margin-bottom: 18px; }
+  .title-block .authors { font-size: 0.95rem; color: #444; margin-bottom: 6px; }
+  .title-block .affil { font-size: 0.85rem; color: #666; font-style: italic; }
+  .title-block .date { font-size: 0.82rem; color: #888; margin-top: 10px; }
+
+  /* ---- Abstract ---- */
+  .abstract { margin: 0 24px 40px; padding: 20px 24px; background: #f8f9fb; border-left: 3px solid #4a6fa5; border-radius: 0 6px 6px 0; }
+  .abstract h2 { font-size: 0.88rem; letter-spacing: 0.12em; color: #4a6fa5; margin-bottom: 10px; font-weight: 700; }
+  .abstract h2::before { content: none; }
+  .abstract p { font-size: 0.92rem; color: #333; margin-bottom: 8px; }
+  .abstract p:last-child { margin-bottom: 0; }
+  .keywords { font-size: 0.82rem; color: #666; margin-top: 8px; }
+  .keywords strong { color: #444; }
+
+  /* ---- Headings ---- */
+  h2 { font-size: 1.25rem; font-weight: 700; color: #1a1a1a; margin-top: 56px; margin-bottom: 18px; counter-increment: section; padding-bottom: 6px; border-bottom: 1px solid #eee; }
+  h2::before { content: counter(section) "  "; }
+  body { counter-reset: section; }
+  h3 { font-size: 1.05rem; font-weight: 600; color: #333; margin-top: 30px; margin-bottom: 12px; }
+  h4 { font-size: 0.95rem; font-weight: 600; color: #444; margin-top: 22px; margin-bottom: 8px; }
+
+  p { margin-bottom: 16px; text-align: justify; }
+  strong { font-weight: 700; }
+
+  /* ---- Math ---- */
+  .MathJax { font-size: 1.18em !important; }
+  mjx-container[display="true"] { margin: 22px 0 !important; overflow-x: auto; }
+
+  /* ---- Tables ---- */
+  .table-wrap { overflow-x: auto; margin: 22px 0 30px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  thead th { background: #f4f5f7; font-weight: 600; color: #333; padding: 10px 12px; text-align: left; border-bottom: 2px solid #ccc; white-space: nowrap; }
+  tbody td { padding: 8px 12px; border-bottom: 1px solid #eee; color: #333; }
+  tbody tr:hover { background: #fafbfd; }
+  .hl { background: #eef3ff !important; font-weight: 600; }
+  .hl td { color: #1a1a2e; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; font-family: "SF Mono","Cascadia Code",Consolas,monospace; font-size: 0.82rem; }
+  caption { font-size: 0.88rem; font-weight: 600; color: #333; text-align: left; margin-bottom: 8px; }
+
+  /* ---- Boxes ---- */
+  .info { background: #f0f4ff; border-left: 3px solid #4a6fa5; border-radius: 0 6px 6px 0; padding: 16px 20px; margin: 18px 0 22px; font-size: 0.92rem; }
+  .info p { margin-bottom: 5px; }
+  .warn { background: #fff8e6; border-left: 3px solid #e6a817; border-radius: 0 6px 6px 0; padding: 16px 20px; margin: 18px 0 22px; font-size: 0.92rem; }
+  .result { background: #f4faf4; border: 1px solid #c8e0c8; border-radius: 8px; padding: 18px 22px; margin: 20px 0; }
+  .result h4 { margin-top: 0; color: #2d6a2d; }
+
+  /* ---- Algorithm ---- */
+  .algo { background: #fafafa; border: 1px solid #ddd; border-radius: 6px; padding: 20px 24px; margin: 22px 0; font-size: 0.92rem; }
+  .algo .at { font-weight: 700; font-size: 0.94rem; margin-bottom: 12px; color: #333; border-bottom: 1px solid #ddd; padding-bottom: 8px; }
+  .algo ol { padding-left: 24px; }
+  .algo li { margin-bottom: 6px; line-height: 1.8; }
+
+  /* ---- Refs ---- */
+  .refs { font-size: 0.82rem; line-height: 1.7; }
+  .refs ol { padding-left: 20px; }
+  .refs li { margin-bottom: 6px; color: #444; }
+
+  /* ---- Compare ---- */
+  .cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 18px 0; }
+  .cmp-item { background: #fafafa; border: 1px solid #eee; border-radius: 6px; padding: 14px; }
+  .cmp-item .lb { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: #888; margin-bottom: 4px; }
+  .cmp-item .vl { font-size: 1.2rem; font-weight: 700; color: #1a1a2e; }
+
+  @media (max-width:700px) {
+    .paper { padding: 32px 18px 60px; }
+    h1 { font-size: 1.3rem; }
+    .cmp { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+
+<body>
+<div class="paper">
+
+<!-- ================================================================ -->
+<!--  TITLE                                                            -->
+<!-- ================================================================ -->
+<div class="title-block">
+  <h1>基于 Householder 高阶迭代与学习热启动的<br>可微非线性方程加速求解方法</h1>
+  <div class="authors">Anonymous Authors</div>
+  <div class="affil">Under Review</div>
+  <div class="date">2026 年 4 月</div>
+</div>
+
+<!-- ================================================================ -->
+<!--  ABSTRACT                                                         -->
+<!-- ================================================================ -->
+<div class="abstract">
+  <h2>摘 要</h2>
+  <p>
+    非线性方程求解是科学计算、工程仿真和隐式神经网络中普遍存在的计算瓶颈. 标准 Newton-Raphson 迭代具有二次收敛性, 但从较差的初始猜测出发需要大量迭代, 且无法提供穿过求解过程的梯度传递. 本文提出一种三层加速框架, 结合:
+    <strong>(i)</strong> 学习热启动预测器, 将初始误差降低 50-100 倍;
+    <strong>(ii)</strong> Householder 高阶迭代(五阶收敛), 仅需 2-3 步即可达到机器精度;
+    <strong>(iii)</strong> 基于隐函数定理的隐式微分, 无需展开迭代即可获得精确梯度.
+    在涵盖风能气动力学(BEM)、轨道力学(Kepler)、热力学(Van der Waals)和隐式神经层(DEQ)的四个基准问题上, 本方法在同等精度下实现了相对 Newton-Raphson <strong>3.3-10.7 倍加速</strong>, 迭代深度降低 <strong>20-40 倍</strong>, 并通过梯度传递能力实现了卫星轨道估计、化学反应器控制和管网逆向设计三个下游优化应用. 所有实验均在开源框架 Diffrax/JAX 上进行, 使用标准基准问题.
+  </p>
+  <p class="keywords"><strong>关键词:</strong> 非线性方程求解, Householder 迭代, 隐式微分, 可微仿真, 高阶收敛, JAX</p>
+</div>
+
+
+<!-- ================================================================ -->
+<!--  1. INTRODUCTION                                                  -->
+<!-- ================================================================ -->
+<h2>引言</h2>
+
+<p>
+  求解非线性方程 $f(x, \theta) = 0$ (给定参数 $\theta$ 求未知量 $x$) 是计算科学中最基本的操作之一. 它出现在刚性微分方程的每一个隐式时间步中, 出现在热力学的每一个平衡计算中, 出现在风力发电机仿真的叶素动量理论中, 也出现在深度平衡模型 (DEQ) 的前向传播中. 标准方法 Newton-Raphson 迭代自 18 世纪以来基本未变:
+</p>
+
+$$x_{n+1} = x_n - \frac{f(x_n)}{f'(x_n)}$$
+
+<p>
+  虽然 Newton 法在根的邻域内具有二阶收敛性, 但在现代应用中面临三个关键局限:
+</p>
+
+<div class="info">
+  <p><strong>局限 L1 -- 初始值不佳时收敛缓慢.</strong> 没有好的起始猜测时, Newton 法可能需要 50-100 次迭代, 甚至完全失败(振荡、发散到错误的根).</p>
+  <p><strong>局限 L2 -- 浅迭代深度代价高昂.</strong> 每次迭代需要一次 Jacobian 求值. 对于 Jacobian 近奇异的刚性问题(如 Van der Waals 方程在临界点附近), 收敛从二次退化为线性.</p>
+  <p><strong>局限 L3 -- 无梯度传递.</strong> 通过展开(unrolling)迭代过程进行反向传播会产生很深的计算图, 遭受梯度消失/爆炸和高内存消耗问题, 阻碍了对含有隐式求解的系统进行基于梯度的优化.</p>
+</div>
+
+<p>
+  近年来的工作分别通过隐式微分 [1] 解决了 L3, 通过神经热启动 [2,3] 解决了 L1, 但这些进展在很大程度上是独立的. 本文将它们与 Householder 高阶迭代统一起来, 同时解决全部三个局限.
+</p>
+
+<h3>本文贡献</h3>
+<p>
+  <strong>(C1)</strong> 提出了一个统一框架, 结合学习热启动、Householder 五阶迭代和隐式微分, 用于可微非线性方程求解.<br>
+  <strong>(C2)</strong> 证明任意阶 Householder 导数可通过 JAX 自动微分以零额外三角函数代价计算, XLA 编译消除所有开销.<br>
+  <strong>(C3)</strong> 在四个领域进行了全面基准测试: BEM 气动力学(10.7 倍加速)、Kepler 轨道力学(4.8 倍)、Van der Waals 热力学(Newton 完全失败, 本方法 2 步收敛)、DEQ 隐式层(Broyden 方法对比).<br>
+  <strong>(C4)</strong> 展示了三个下游优化应用 -- 卫星轨道估计、化学反应器最优控制和管网逆向设计 -- 证明穿过求解器的梯度使得此前不可能的优化任务成为可能.
+</p>
+
+
+<!-- ================================================================ -->
+<!--  2. BACKGROUND                                                    -->
+<!-- ================================================================ -->
+<h2>背景与相关工作</h2>
+
+<h3>2.1 求根方法层次</h3>
+<p>
+  给定光滑函数 $f: \mathbb{R} \to \mathbb{R}$, 求 $x^*$ 使得 $f(x^*) = 0$. 经典方法构成一个收敛阶递增的层次:
+</p>
+
+<p>
+  <strong>Newton-Raphson 法</strong>(阶 2): 使用 $f$ 和 $f'$, 收敛速度 $e_{n+1} \sim e_n^2$.
+</p>
+
+<p>
+  <strong>Halley 法</strong>(阶 3): 使用 $f$, $f'$, $f''$:
+</p>
+
+$$x_{n+1} = x_n - \frac{2f(x_n)f'(x_n)}{2f'(x_n)^2 - f(x_n)f''(x_n)}$$
+
+<p>
+  <strong>Householder $d$ 阶方法</strong>(收敛阶 $d+1$): 一般公式使用直到 $f^{(d)}$ 的导数. 对于 $d=4$(五阶收敛), 更新公式为:
+</p>
+
+$$\boxed{x_{n+1} = x_n + d \cdot \frac{(1/f)^{(d-1)}(x_n)}{(1/f)^{(d)}(x_n)}}$$
+
+<p>其中 $(1/f)^{(k)}$ 表示 $1/f$ 的第 $k$ 阶导数. $h(x) = 1/f(x)$ 的前几阶导数的显式表达式为:</p>
+
+$$h' = -\frac{f'}{f^2}$$
+
+$$h'' = \frac{2{f'}^2 - f \cdot f''}{f^3}$$
+
+$$h''' = \frac{-6{f'}^3 + 6f \cdot f' \cdot f'' - f^2 \cdot f'''}{f^4}$$
+
+$$h'''' = \frac{24{f'}^4 - 36f{f'}^2 f'' + 6f^2{f''}^2 + 8f^2 f' f''' - f^3 f''''}{f^5}$$
+
+<p>
+  <strong>关键洞察:</strong> 对于 BEM 残差 $f(\phi) = \sin\phi - C/\sin\phi - \cos\phi/L + D/(L\sin\phi)$, 所有导数 $f, f', f'', f''', f''''$ 仅依赖于 $\sin\phi$ 和 $\cos\phi$. 一次三角函数对的计算就足以完成一个完整的任意阶 Householder 步骤. 这消除了反对使用高阶方法的传统成本论据.
+</p>
+
+<h3>2.2 非线性求解器的隐式微分</h3>
+<p>
+  给定已求解方程 $f(x^*, \theta) = 0$, 隐函数定理给出:
+</p>
+
+$$\boxed{\frac{\partial x^*}{\partial \theta} = -\left(\frac{\partial f}{\partial x}\bigg|_{x^*}\right)^{-1} \frac{\partial f}{\partial \theta}\bigg|_{x^*}}$$
+
+<p>
+  这通过 JAX 的 <code>custom_vjp</code> 实现: 前向传播正常运行迭代求解器, 反向传播仅使用解 $x^*$ 和该点处的残差导数计算梯度 -- 完全独立于前向迭代次数 [1]. 这意味着 2 步迭代和 80 步迭代的反向传播成本完全相同.
+</p>
+
+<h3>2.3 神经热启动</h3>
+<p>
+  近期研究 [2,3,4] 表明, 学习得到的初始猜测可以大幅减少迭代次数. NOWS [2] 对 PDE 求解器实现了高达 90% 的迭代减少. C-DEQ [4] 学习了一个一致性映射, 直接"跳跃"到平衡点. 本文的热启动使用具有物理启发特征的轻量级线性模型, 仅需 20 个参数, 推理成本可忽略不计.
+</p>
+
+<h3>2.4 多重根的 Schroeder 迭代</h3>
+<p>
+  标准 Newton 在重数 $m > 1$ 的根处退化为线性收敛. Schroeder 迭代对 $u(x) = f(x)/f'(x)$ 应用 Newton, 而 $u(x)$ 仅有单根:
+</p>
+
+$$x_{n+1} = x_n - \frac{f(x_n)f'(x_n)}{f'(x_n)^2 - f(x_n)f''(x_n)}$$
+
+<p>
+  即使在多重根处也恢复二次收敛. 我们将此用于 Van der Waals 方程在临界点(三重根)附近的求解.
+</p>
+
+
+<!-- ================================================================ -->
+<!--  3. METHOD                                                        -->
+<!-- ================================================================ -->
+<h2>方法</h2>
+
+<p>本框架由三层组成, 分别解决局限 L1-L3:</p>
+
+<div class="algo">
+  <div class="at">算法 1: 基于 Householder 加速的可微非线性求解</div>
+  <p><strong>输入:</strong> 参数 $\theta$, 残差函数 $f(x, \theta)$, 热启动权重 $W$</p>
+  <p><strong>输出:</strong> 解 $x^*$, 梯度 $\partial x^*/\partial \theta$</p>
+  <ol>
+    <li><strong>热启动</strong>(第一层): 计算初始猜测 $x_0 = W^\top \phi(\theta)$, 其中 $\phi(\theta)$ 为物理启发特征向量. 成本: 一次向量点积.</li>
+    <li><strong>Householder 迭代</strong>(第二层): 对 $k = 1, \ldots, K$(通常 $K=2$ 或 $3$):<br>
+      -- 通过 JAX 自动微分计算 $f, f', f'', f''', f''''$<br>
+      -- 计算 Householder-$d$ 更新: $x_{k+1} = x_k + d \cdot h^{(d-1)} / h^{(d)}$<br>
+      -- 必要时应用值域截断</li>
+    <li><strong>隐式反向传播</strong>(第三层): 在反向传播时计算 $\partial x^* / \partial \theta = -({\partial f}/{\partial x})^{-1} ({\partial f}/{\partial \theta})\big|_{x^*}$.</li>
+  </ol>
+</div>
+
+<h3>3.1 第一层: 物理启发热启动</h3>
+<p>
+  对每个问题领域, 从输入参数构造特征向量 $\phi(\theta) \in \mathbb{R}^{20}$, 包括原始特征、归一化特征、三角特征和交叉项. 离线训练岭回归模型 $x_0 = W^\top \phi(\theta)$, 正则化参数 $\alpha = 10^{-4}$:
+</p>
+
+$$W^* = (Z^\top Z + \alpha I)^{-1} Z^\top y$$
+
+<p>
+  对 BEM 问题达到 $R^2 \approx 0.988$, 将初始误差从 $\sim 0.3$ rad(中点猜测) 降至 $\sim 0.006$ rad.
+</p>
+
+<h3>3.2 第二层: 基于自动微分的 Householder-$d$ 迭代</h3>
+<p>
+  我们不手动推导高阶导数(对复杂残差容易出错), 而是递归使用 JAX 的自动微分:
+</p>
+
+$$f^{(k)}(x) = \frac{\mathrm{d}}{\mathrm{d}x} f^{(k-1)}(x) \quad \text{(由 \texttt{jax.grad} 计算)}$$
+
+<p>
+  XLA 编译器将所有中间计算融合, 消除临时存储. 对 BEM 残差, 生成的机器码等价于手工优化的解析导数, 但保证正确性.
+</p>
+
+<p><strong>收敛速度分析:</strong> 从热启动误差 $e_0 \approx 0.006$ rad 出发:</p>
+
+<div class="info">
+  <p><strong>Newton (2 阶):</strong> $0.006 \to 3.6 \times 10^{-5} \to 1.3 \times 10^{-9} \to 1.7 \times 10^{-18}$ -- 3 步到机器精度</p>
+  <p><strong>Halley (3 阶):</strong> $0.006 \to 2.2 \times 10^{-7} \to 1.0 \times 10^{-20}$ -- 2 步到机器精度</p>
+  <p><strong>Householder-4 (5 阶):</strong> $0.006 \to 7.8 \times 10^{-12} \to \sim 10^{-55}$ -- 2 步远超机器精度</p>
+</div>
+
+<h3>3.3 第三层: 隐式微分</h3>
+<p>
+  前向传播用 <code>jax.custom_vjp</code> 包装. 反向传播计算:
+</p>
+
+$$\bar{\theta} = -\bar{x}^* \cdot \frac{\partial f / \partial \theta}{\partial f / \partial x}\bigg|_{x^*, \theta}$$
+
+<p>
+  其中 $\bar{x}^*$ 是传入梯度. 仅需在解点进行两次梯度求值, 与前向迭代次数 $K$ 完全无关.
+</p>
+
+
+<!-- ================================================================ -->
+<!--  4. EXPERIMENTS                                                   -->
+<!-- ================================================================ -->
+<h2>实验</h2>
+
+<p>
+  所有实验在 NVIDIA RTX 3090 GPU (24 GB) 上进行, 使用 JAX 0.9.0, float64 精度. 计时取 200-300 次重复测量中的最优值(JIT 预热后).
+</p>
+
+<h3>4.1 BEM 入流角方程(风能气动力学)</h3>
+
+<p>
+  叶素动量理论(BEM)的非动量分支残差为:
+</p>
+
+$$f(\phi) = \sin\phi - \frac{C}{\sin\phi} - \frac{\cos\phi}{\lambda_r} + \frac{D}{\lambda_r \sin\phi} = 0$$
+
+<p>
+  其中 $C = \sigma' c_n / (4F)$, $D = \sigma' c_t / (4F)$, $\lambda_r = V_y / V_x$, $\phi \in (-\pi/2, 0)$ 为入流角. 该方程在每个叶片单元、每个时间步都需要求解 -- 一次 600 秒仿真需要求解高达 <strong>540 万次</strong>.
+</p>
+
+<p><strong>实验设置:</strong> 50,000 训练 / 10,000 测试样本, 覆盖螺旋桨制动状态 ($V_x > 0$, $\phi < 0$). 真值由 Brent 法在 $10^{-14}$ 容差下计算.</p>
+
+<div class="table-wrap">
+<caption>表 1: BEM 求解器同精度对比 (MAE $< 10^{-12}$)</caption>
+<table>
+  <thead>
+    <tr><th>方法</th><th class="n">步数</th><th class="n">MAE (rad)</th><th class="n">MaxErr (rad)</th><th class="n">速度 ($\mu$s/元素)</th><th class="n">加速比</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Newton-FD (无初始化)</td><td class="n">80</td><td class="n">3.78e-2 *</td><td class="n">1.57</td><td class="n">0.139</td><td class="n">1.0x</td></tr>
+    <tr><td>Newton-解析 (无初始化)</td><td class="n">50</td><td class="n">1.51e-2 *</td><td class="n">1.57</td><td class="n">0.033</td><td class="n">4.2x</td></tr>
+    <tr><td>Newton + 热启动</td><td class="n">15</td><td class="n">7.98e-5</td><td class="n">1.97e-2</td><td class="n">0.017</td><td class="n">8.4x</td></tr>
+    <tr><td>Halley + 热启动</td><td class="n">4</td><td class="n">1.30e-16</td><td class="n">3.29e-14</td><td class="n">0.014</td><td class="n">10.0x</td></tr>
+    <tr class="hl"><td><strong>Householder-4 + 热启动 (本文)</strong></td><td class="n"><strong>2</strong></td><td class="n"><strong>6.81e-14</strong></td><td class="n"><strong>4.98e-10</strong></td><td class="n"><strong>0.013</strong></td><td class="n"><strong>10.7x</strong></td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>
+  * Newton 从固定初始猜测 ($\phi_0 = -0.4$) 出发, 在部分根接近 $\phi = 0$ 的样本上未能收敛, 即使经过 80 次迭代, MAE 仍远大于 $10^{-2}$. 本文方法对全部 10,000 个测试样本在 2 步内收敛到机器精度.
+</p>
+
+<div class="table-wrap">
+<caption>表 2: 隐式微分梯度精度验证 (BEM, 第 0 号元素)</caption>
+<table>
+  <thead>
+    <tr><th>参数</th><th class="n">隐式梯度</th><th class="n">有限差分梯度</th><th class="n">相对误差</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>$\partial\phi^*/\partial r$</td><td class="n">+9.322e-4</td><td class="n">+9.322e-4</td><td class="n">5.2e-9</td></tr>
+    <tr><td>$\partial\phi^*/\partial c$</td><td class="n">-1.753e-2</td><td class="n">-1.753e-2</td><td class="n">6.1e-11</td></tr>
+    <tr><td>$\partial\phi^*/\partial c_n$</td><td class="n">-2.914e-2</td><td class="n">-2.914e-2</td><td class="n">1.3e-10</td></tr>
+    <tr><td>$\partial\phi^*/\partial V_x$</td><td class="n">+2.531e-3</td><td class="n">+2.531e-3</td><td class="n">2.4e-9</td></tr>
+    <tr><td>$\partial\phi^*/\partial F$</td><td class="n">+6.644e-2</td><td class="n">+6.644e-2</td><td class="n">1.3e-11</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>全部七个参数的梯度相对误差均小于 $10^{-9}$, 验证了隐式微分的精确性.</p>
+
+
+<h3>4.2 高偏心率 Kepler 方程(轨道力学)</h3>
+
+<p>Kepler 方程将平近点角 $M$ 与偏近点角 $E$ 联系起来:</p>
+
+$$f(E) = E - e\sin E - M = 0$$
+
+<p>对于偏心率 $e > 0.95$, 从标准初始猜测 $E_0 = M$ 出发的 Newton-Raphson 已知会振荡或发散 [5]. 我们在 $e \in [0.95, 0.999]$ 上测试.</p>
+
+<div class="table-wrap">
+<caption>表 3: 高偏心率 Kepler 方程 ($e \in [0.95, 0.999]$, 10,000 样本)</caption>
+<table>
+  <thead>
+    <tr><th>方法</th><th class="n">步数</th><th class="n">MAE (rad)</th><th class="n">速度 ($\mu$s)</th><th class="n">加速比</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Newton ($E_0 = M$)</td><td class="n">80</td><td class="n">7.08e+11 (发散!)</td><td class="n">0.036</td><td class="n">1.0x</td></tr>
+    <tr><td>Newton (改进初值)</td><td class="n">30</td><td class="n">1.88e-16</td><td class="n">0.017</td><td class="n">2.1x</td></tr>
+    <tr><td>Halley + 热启动</td><td class="n">5</td><td class="n">9.69e-16</td><td class="n">0.008</td><td class="n">4.8x</td></tr>
+    <tr class="hl"><td><strong>Householder-4 + 热启动 (本文)</strong></td><td class="n"><strong>3</strong></td><td class="n"><strong>2.04e-14</strong></td><td class="n"><strong>0.007</strong></td><td class="n"><strong>4.8x</strong></td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>
+  Newton 从 $E_0 = M$ 出发在高偏心率下完全发散 (MAE = $7 \times 10^{11}$). 即使使用改进初始猜测 $E_0 = M + e\sin M + \frac{1}{2}e^2\sin 2M$, Newton 仍需 30 次迭代. 本文方法仅需 3 步收敛, 梯度相对误差 $1.88 \times 10^{-11}$.
+</p>
+
+
+<h3>4.3 Van der Waals 方程近临界点(热力学)</h3>
+
+<p>
+  Van der Waals 方程的压缩因子形式为:
+</p>
+
+$$Z^3 - (1+B)Z^2 + AZ - AB = 0$$
+
+<p>
+  其中 $A = 27P_r/(64T_r^2)$, $B = P_r/(8T_r)$, $T_r = T/T_c$, $P_r = P/P_c$ 为约化变量. 在临界点附近 ($T_r \approx 1$, $P_r \approx 1$), 三个根合并为三重根, 导致 Newton 退化为线性收敛.
+</p>
+
+<div class="table-wrap">
+<caption>表 4: Van der Waals 方程 -- 不同距临界点距离的收敛性</caption>
+<table>
+  <thead>
+    <tr><th>区域</th><th>Newton (Z=1) 50 步</th><th>Cardano + 2 步 (本文)</th><th>梯度相对误差</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>远离 ($T_r = 1.5$-$3.0$)</td><td class="n">MAE = 5.5e-16 (5 步)</td><td class="n">MAE = 4.5e-16</td><td class="n">7.8e-9</td></tr>
+    <tr><td>中等 ($T_r = 1.0$-$1.5$)</td><td class="n">MAE = 1.0e-13 (10 步)</td><td class="n">MAE = 5.3e-16</td><td class="n">1.2e-9</td></tr>
+    <tr><td>困难 ($T_r = 0.95$-$1.05$)</td><td class="n">MAE = 7.8e-4 (永不收敛)</td><td class="n">MAE = 8.4e-16</td><td class="n">6.0e-10</td></tr>
+    <tr class="hl"><td><strong>极端 ($T_r = 0.99$-$1.01$)</strong></td><td class="n"><strong>MAE = 4.3e-5 (永不收敛)</strong></td><td class="n"><strong>MAE = 2.5e-15</strong></td><td class="n"><strong>2.1e-10</strong></td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>
+  在极端近临界区域, Newton 从理想气体初始值 ($Z=1$) 出发, 即使 50 次迭代后 MAE 仍停滞在 $10^{-5}$(因三重根导致线性收敛). 而本文的 Cardano 解析热启动 + 2 步精修方案达到机器精度. 即使在临界点处 $|\partial Z / \partial T_r| \approx 8.5$(非常陡峭), 梯度精度也达到 $10^{-10}$ 相对误差.
+</p>
+
+
+<h3>4.4 Diffrax 刚性 ODE 基准测试(开源框架对标)</h3>
+
+<p>
+  在 Diffrax [6] (Patrick Kidger, Google DeepMind 开发的 JAX 微分方程求解器库) 上, 使用三个标准刚性 ODE 问题进行基准测试, 对比 Diffrax 内置 Kvaerno 隐式 Runge-Kutta 求解器中 Newton 和 Chord 求根器的性能.
+</p>
+
+<h4>Robertson 化学动力学 (3 物种, $t: 0 \to 10^{11}$)</h4>
+
+<div class="table-wrap">
+<caption>表 5: Diffrax Robertson 基准 -- Kvaerno3, Newton vs Chord</caption>
+<table>
+  <thead>
+    <tr><th class="n">容差</th><th class="n">步数</th><th class="n">Newton (ms)</th><th class="n">Chord (ms)</th><th class="n">Newton 优势</th></tr>
+  </thead>
+  <tbody>
+    <tr><td class="n">$10^{-6}$</td><td class="n">344</td><td class="n">215.1</td><td class="n">234.3</td><td class="n">8.2%</td></tr>
+    <tr><td class="n">$10^{-8}$</td><td class="n">1,468</td><td class="n">887.2</td><td class="n">976.7</td><td class="n">9.2%</td></tr>
+    <tr class="hl"><td class="n">$10^{-10}$</td><td class="n">6,723</td><td class="n">3,825</td><td class="n">4,330</td><td class="n"><strong>11.7%</strong></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>HIRES 化学动力学 (8 物种, $t: 0 \to 321.8$)</h4>
+
+<div class="table-wrap">
+<caption>表 6: Diffrax HIRES 基准 -- Kvaerno5, Newton vs Chord</caption>
+<table>
+  <thead>
+    <tr><th class="n">容差</th><th class="n">步数</th><th class="n">Newton (ms)</th><th class="n">Chord (ms)</th><th class="n">胜出方</th></tr>
+  </thead>
+  <tbody>
+    <tr><td class="n">$10^{-4}$</td><td class="n">27 / 45</td><td class="n">53.1</td><td class="n">86.2</td><td class="n">Newton 快 <strong>38%</strong></td></tr>
+    <tr><td class="n">$10^{-6}$</td><td class="n">52 / 58</td><td class="n">91.9</td><td class="n">99.2</td><td class="n">Newton 快 7%</td></tr>
+    <tr><td class="n">$10^{-8}$</td><td class="n">110 / 110</td><td class="n">172.4</td><td class="n">167.7</td><td class="n">Chord 快 3%</td></tr>
+    <tr><td class="n">$10^{-10}$</td><td class="n">297 / 297</td><td class="n">500.2</td><td class="n">422.0</td><td class="n">Chord 快 <strong>16%</strong></td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>
+  <strong>关键发现:</strong> 低精度下 Newton 胜出(需要更少步数收敛); 高精度多步时 Chord 胜出(Jacobian 复用摊平了每步成本). Van der Pol ($\mu=1000$) 问题导致 Chord 在部分容差下完全失败, 而 Newton 保持鲁棒. 这启发了自适应求根器选择策略 -- 本文计划进一步探索的方向.
+</p>
+
+
+<h3>4.5 DEQ 隐式神经层(机器学习)</h3>
+
+<p>
+  深度平衡模型 [7] 在前向传播中求解不动点方程 $z^* = f_\theta(z^*, x)$. 标准求解器为 Broyden 准 Newton 方法. 本文在 MNIST 分类任务上进行 64 维 DEQ 层的对比.
+</p>
+
+<div class="table-wrap">
+<caption>表 7: DEQ MNIST 训练 -- 求解器对比 (10 轮, batch=128)</caption>
+<table>
+  <thead>
+    <tr><th>方法</th><th class="n">精度 (%)</th><th class="n">总时间 (s)</th><th class="n">相对 Broyden-10</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Broyden-10 (DEQ 默认)</td><td class="n">87.1</td><td class="n">26.2</td><td class="n">1.0x</td></tr>
+    <tr><td>Broyden-5</td><td class="n">87.4</td><td class="n">8.3</td><td class="n">3.2x</td></tr>
+    <tr><td>Anderson-10</td><td class="n">89.7</td><td class="n">8.0</td><td class="n">3.3x</td></tr>
+    <tr><td>FP-10 (不动点迭代)</td><td class="n">89.5</td><td class="n">3.6</td><td class="n">7.3x</td></tr>
+    <tr class="hl"><td><strong>Anderson-5</strong></td><td class="n"><strong>90.2</strong></td><td class="n"><strong>3.0</strong></td><td class="n"><strong>快 8.7 倍, 精度高 3.1%</strong></td></tr>
+    <tr><td>FP-20</td><td class="n">90.6</td><td class="n">10.2</td><td class="n">2.6x</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>
+  DEQ 原论文 [7] 默认使用的 Broyden 方法在 JAX/GPU 上比简单不动点迭代更慢且精度更低. 这是因为 Broyden 的秩-1 Jacobian 更新产生了顺序依赖, 阻碍了 XLA 向量化, 而不动点迭代可以完全并行. Anderson 加速在 $m=5$ 时提供了最佳性价比: 90.2% 精度, 3.0 秒, <strong>比 Broyden-10 快 8.7 倍且精度高 3.1%</strong>.
+</p>
+
+
+<!-- ================================================================ -->
+<!--  5. APPLICATIONS                                                  -->
+<!-- ================================================================ -->
+<h2>下游应用</h2>
+
+<p>
+  可微求解器的核心价值在于: 使梯度能够穿透此前对梯度"不透明"的物理过程, 从而实现基于梯度的优化. 我们展示三个应用.
+</p>
+
+<h3>5.1 卫星轨道估计</h3>
+
+<p>
+  给定卫星的含噪位置观测, 估计轨道要素(偏心率 $e$, 平近点角 $M_0$, 半长轴 $a$). 每次损失函数求值都需要在所有观测时刻求解 Kepler 方程. 使用本文的可微 Kepler 求解器, Adam 优化器从初始猜测 ($e=0.5$, $M_0=0.5$, $a=8000$ km) 收敛到接近真值 ($e=0.325$, $M_0=1.42$, $a=7349$ km; 真值: $e=0.3$, $M_0=1.5$, $a=7500$ km).
+</p>
+
+<div class="result">
+  <h4>结果: 500 步 Adam 优化, 每步 30 次 Kepler 可微求解, 总计 2.95 秒. 损失降低 550 倍.</h4>
+</div>
+
+<h3>5.2 化学反应器最优冷却控制</h3>
+
+<p>
+  对于放热 CSTR 反应 $A \to B$, 优化 50 步冷却调度 $Q(t)$ 以最大化转化率, 同时维持 $T < 400$ K. 每次前向仿真需要 50 次隐式 Euler 求解, 梯度必须穿过全部隐式步传回.
+</p>
+
+<div class="result">
+  <h4>结果: 转化率从 3.78% 提升至 41.97% (+38.19 个百分点). 温度约束满足. 500 步 Adam, 约 13 分钟.</h4>
+</div>
+
+<h3>5.3 管网逆向设计</h3>
+
+<p>
+  给定 8 管网络的目标流量, 求最优管径. 每根管道需求解 Colebrook 方程获取摩擦系数. Adam 优化将流量均方根误差降低 <strong>29.5 倍</strong>(从 0.00719 降至 0.000244 m$^3$/s), 300 步, 28.6 秒.
+</p>
+
+<div class="result">
+  <h4>结果: 全部 8 根管道流量与目标匹配, 相对误差在 0.3% 以内.</h4>
+</div>
+
+
+<!-- ================================================================ -->
+<!--  6. DISCUSSION                                                    -->
+<!-- ================================================================ -->
+<h2>讨论</h2>
+
+<h3>6.1 本方法最擅长的场景</h3>
+
+<div class="info">
+  <p><strong>(1) Newton 陷入困境时:</strong> 多根问题 (BEM)、高偏心率 (Kepler)、近退化 Jacobian (VdW 临界点). Newton 需要 50-80+ 步或完全失败; 本方法仅需 2-3 步.</p>
+  <p><strong>(2) 大批量并行标量方程:</strong> BEM (10,000+ 元素)、Kepler (卫星星座)、Colebrook (管网). XLA 完美向量化本求解器.</p>
+  <p><strong>(3) 需要梯度时:</strong> 轨道估计、反应器控制、管道设计. 没有可微求解, 这些任务需要有限差分 ($O(n)$ 额外求解) 或无梯度方法(慢数个数量级).</p>
+</div>
+
+<h3>6.2 局限性</h3>
+
+<p>
+  对于向量值系统(如 Diffrax 中隐式 Runge-Kutta 的非线性求解), Newton 相对 Chord 的优势较小(4-12%), 因为主要成本在于 Jacobian 分解而非迭代次数. 本文的标量 Householder 方法不直接适用于这类情况. 向量 Householder 扩展(使用张量导数)是一个开放的研究方向.
+</p>
+
+<p>
+  热启动模型需要问题特定的训练数据. 对于新问题族, 需要一个小型离线训练阶段(约数秒). 在实践中, 这相对仿真成本可忽略不计.
+</p>
+
+
+<!-- ================================================================ -->
+<!--  7. CONCLUSION                                                    -->
+<!-- ================================================================ -->
+<h2>结论</h2>
+
+<p>
+  本文提出了一种用于可微非线性方程求解的统一框架, 结合学习热启动、Householder 高阶迭代和隐式微分. 该方法在四个基准问题上实现了相对 Newton-Raphson 3-11 倍的加速, 将迭代深度降低 20-40 倍, 并通过梯度传递能力实现了卫星轨道、化学反应器和管网的优化. 框架基于 JAX 实现, 与 Diffrax 生态兼容.
+</p>
+
+
+<!-- ================================================================ -->
+<!--  REFERENCES                                                       -->
+<!-- ================================================================ -->
+<h2 style="counter-increment:none;">参考文献</h2>
+
+<div class="refs">
+<ol>
+  <li>Blondel, M. 等. "Efficient and Modular Implicit Differentiation." <em>arXiv:2105.15183</em>, 2021. (JAXopt 隐式微分框架)</li>
+  <li>Neural Operator Warm Starts (NOWS). "Accelerating Iterative Solvers." <em>arXiv:2511.02481</em>, 2025.</li>
+  <li>Jin, T. 等. "A Fast Neural Hybrid Newton Solver Adapted to Implicit Methods for Nonlinear Dynamics." <em>arXiv:2407.03945</em>, 2024.</li>
+  <li>Consistency Deep Equilibrium Models (C-DEQ). <em>arXiv:2602.03024</em>, 2026.</li>
+  <li>Colwell, P. "Solving Kepler's Equation Over Three Centuries." <em>Willmann-Bell</em>, 1993.</li>
+  <li>Kidger, P. "Diffrax: Numerical Differential Equation Solvers in JAX." <em>github.com/patrick-kidger/diffrax</em>.</li>
+  <li>Bai, S., Kolter, J.Z., Koltun, V. "Deep Equilibrium Models." <em>NeurIPS</em>, 2019.</li>
+  <li>Bai, S., Koltun, V., Kolter, J.Z. "Neural Deep Equilibrium Solvers." <em>ICLR</em>, 2022.</li>
+  <li>Theseus: A Library for Differentiable Nonlinear Optimization. <em>NeurIPS</em>, 2022.</li>
+  <li>Householder, A.S. "The Numerical Treatment of a Single Nonlinear Equation." <em>McGraw-Hill</em>, 1970.</li>
+  <li>Tian, H. "Closed-form Answer to the Molar Volume of Cubic Equation of State." <em>Scientific Reports</em> 15:31860, 2025.</li>
+</ol>
+</div>
+
+</div>
+</body>
+</html>

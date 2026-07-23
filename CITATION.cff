@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use this software or its results, please cite the paper below."
+title: "Differentiable High-Order Iterative Solver for the BEM Inflow-Angle Equation"
+authors:
+  - family-names: "Sun"
+    given-names: "Kai"
+    alias: "孙凯"
+license: Apache-2.0
+repository-code: "https://github.com/Sunkai233/differentiable-bem-solver"
+keywords:
+  - blade element momentum
+  - nonlinear equation
+  - Householder iteration
+  - implicit differentiation
+  - GPU acceleration
+  - wind turbine
+preferred-citation:
+  type: article
+  title: "气动翼型非线性叶素方程簇的高阶迭代快速求解及应用"
+  authors:
+    - family-names: "Sun"
+      given-names: "Kai"
+      alias: "孙凯"
+  journal: "系统仿真学报 (Journal of System Simulation)"
+  year: 2026

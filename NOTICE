@@ -1,0 +1,22 @@
+Differentiable High-Order Iterative Solver for the BEM Inflow-Angle Equation
+Copyright 2026 Sun Kai (孙凯)
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+------------------------------------------------------------------------
+Third-party references and data
+------------------------------------------------------------------------
+
+This work reimplements and cross-validates against the following third-party
+projects and datasets, which remain under their own upstream licenses. No
+third-party source code is redistributed in this repository.
+
+* OpenFAST (https://github.com/OpenFAST/openfast) — Apache License 2.0.
+  The residual formulation in `code/bem_cpu.f90` and `code/gen5mw.py` is aligned
+  bit-for-bit with OpenFAST's `BEMTU_InductionWithResidual` for verification only.
+
+* NREL 5MW Reference Wind Turbine (National Renewable Energy Laboratory).
+  Public reference geometry, operating conditions, and airfoil polar data are
+  used to drive the experiments.
+
+All trademarks and dataset rights belong to their respective owners.

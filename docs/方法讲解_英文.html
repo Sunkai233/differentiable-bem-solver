@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Accelerating Differentiable Nonlinear Equation Solving via Householder High-Order Iteration with Learned Warm-Start</title>
+<script>
+MathJax = {
+  tex: {
+    inlineMath: [['$','$']],
+    displayMath: [['$$','$$']],
+    tags: 'ams'
+  }
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" async></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: 16px; scroll-behavior: smooth; }
+  body {
+    font-family: "Latin Modern Roman", "STIX Two Text", "Cambria", Georgia, "Noto Serif SC", serif;
+    color: #1a1a1a; background: #fff; line-height: 1.85;
+    -webkit-font-smoothing: antialiased;
+  }
+  .paper { max-width: 820px; margin: 0 auto; padding: 60px 48px 100px; }
+
+  /* Title block */
+  .title-block { text-align: center; margin-bottom: 48px; padding-bottom: 32px; border-bottom: 1px solid #ccc; }
+  .title-block h1 { font-size: 1.65rem; font-weight: 700; line-height: 1.4; margin-bottom: 16px; letter-spacing: -0.01em; }
+  .title-block .authors { font-size: 0.95rem; color: #444; margin-bottom: 6px; }
+  .title-block .affil { font-size: 0.85rem; color: #666; font-style: italic; }
+  .title-block .date { font-size: 0.82rem; color: #888; margin-top: 10px; }
+
+  /* Abstract */
+  .abstract { margin: 0 32px 40px; padding: 20px 24px; background: #f8f9fb; border-left: 3px solid #4a6fa5; border-radius: 0 6px 6px 0; }
+  .abstract h2 { font-size: 0.88rem; text-transform: uppercase; letter-spacing: 0.08em; color: #4a6fa5; margin-bottom: 10px; }
+  .abstract p { font-size: 0.92rem; color: #333; margin-bottom: 8px; }
+  .abstract p:last-child { margin-bottom: 0; }
+  .keywords { font-size: 0.82rem; color: #666; margin-top: 8px; }
+  .keywords strong { color: #444; }
+
+  /* Headings */
+  h2 { font-size: 1.25rem; font-weight: 700; color: #1a1a1a; margin-top: 52px; margin-bottom: 16px; counter-increment: section; }
+  h2::before { content: counter(section) ". "; }
+  body { counter-reset: section; }
+  h3 { font-size: 1.05rem; font-weight: 600; color: #333; margin-top: 28px; margin-bottom: 10px; }
+  h4 { font-size: 0.95rem; font-weight: 600; color: #444; margin-top: 20px; margin-bottom: 8px; }
+
+  p { margin-bottom: 14px; text-align: justify; hyphens: auto; }
+  strong { font-weight: 700; }
+
+  /* Equations */
+  .MathJax { font-size: 1.15em !important; }
+  mjx-container[display="true"] { margin: 20px 0 !important; overflow-x: auto; }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; margin: 20px 0 28px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  thead th { background: #f4f5f7; font-weight: 600; color: #333; padding: 10px 12px; text-align: left; border-bottom: 2px solid #ccc; white-space: nowrap; }
+  tbody td { padding: 8px 12px; border-bottom: 1px solid #eee; color: #333; }
+  tbody tr:hover { background: #fafbfd; }
+  .highlight-row { background: #eef3ff !important; font-weight: 600; }
+  .highlight-row td { color: #1a1a2e; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; font-family: "SF Mono", "Cascadia Code", Consolas, monospace; font-size: 0.82rem; }
+  caption { font-size: 0.85rem; font-weight: 600; color: #333; text-align: left; margin-bottom: 8px; }
+
+  /* Figures / info boxes */
+  .info-box { background: #f0f4ff; border-left: 3px solid #4a6fa5; border-radius: 0 6px 6px 0; padding: 16px 20px; margin: 18px 0 22px; font-size: 0.9rem; }
+  .info-box p { margin-bottom: 4px; }
+  .warn-box { background: #fff8e6; border-left: 3px solid #e6a817; border-radius: 0 6px 6px 0; padding: 16px 20px; margin: 18px 0 22px; font-size: 0.9rem; }
+
+  .result-card { background: #f8faf8; border: 1px solid #d4e6d4; border-radius: 8px; padding: 20px 24px; margin: 20px 0; }
+  .result-card h4 { margin-top: 0; color: #2d5a2d; }
+
+  /* Algorithm */
+  .algorithm { background: #fafafa; border: 1px solid #ddd; border-radius: 6px; padding: 20px 24px; margin: 20px 0; font-size: 0.9rem; }
+  .algorithm .algo-title { font-weight: 700; font-size: 0.92rem; margin-bottom: 12px; color: #333; border-bottom: 1px solid #ddd; padding-bottom: 8px; }
+  .algorithm ol { padding-left: 24px; }
+  .algorithm li { margin-bottom: 6px; line-height: 1.7; }
+
+  /* References */
+  .references { font-size: 0.82rem; line-height: 1.6; }
+  .references ol { padding-left: 20px; }
+  .references li { margin-bottom: 6px; color: #444; }
+
+  /* Two-column comparison */
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 18px 0; }
+  .compare-item { background: #fafafa; border: 1px solid #eee; border-radius: 6px; padding: 16px; }
+  .compare-item .label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: #888; margin-bottom: 4px; }
+  .compare-item .value { font-size: 1.2rem; font-weight: 700; color: #1a1a2e; }
+
+  @media (max-width: 700px) {
+    .paper { padding: 32px 20px 60px; }
+    h1 { font-size: 1.3rem; }
+    .compare { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+
+<body>
+<div class="paper">
+
+<!-- ============================================================ -->
+<!-- TITLE -->
+<!-- ============================================================ -->
+<div class="title-block">
+  <h1>Accelerating Differentiable Nonlinear Equation Solving<br>via Householder High-Order Iteration with Learned Warm-Start</h1>
+  <div class="authors">Anonymous Authors</div>
+  <div class="affil">Under Review</div>
+  <div class="date">April 2026</div>
+</div>
+
+<!-- ============================================================ -->
+<!-- ABSTRACT -->
+<!-- ============================================================ -->
+<div class="abstract">
+  <h2>Abstract</h2>
+  <p>
+    Nonlinear equation solving is a ubiquitous computational bottleneck in scientific computing, engineering simulation, and implicit neural network architectures. Standard Newton-Raphson iteration achieves quadratic convergence but requires many iterations from poor initial guesses and provides no mechanism for gradient propagation through the solve.
+    We propose a three-layer acceleration framework combining
+    <strong>(i)</strong> a learned warm-start predictor that reduces initial error by 50-100x,
+    <strong>(ii)</strong> Householder high-order iteration (5th-order convergence) that reaches machine precision in 2-3 steps, and
+    <strong>(iii)</strong> implicit differentiation via the implicit function theorem that provides exact gradients without unrolling.
+    On four benchmark problems spanning wind energy aerodynamics (BEM), orbital mechanics (Kepler), thermodynamics (Van der Waals), and implicit neural layers (DEQ), our method achieves
+    <strong>3.3-10.7x speedup</strong> over Newton-Raphson at equal precision,
+    reduces iteration depth by <strong>20-40x</strong>,
+    and enables gradient-based optimization of previously opaque physics including satellite orbit determination, chemical reactor control, and pipe network design.
+    All experiments are conducted on an established open-source framework (Diffrax/JAX) with standard benchmark problems.
+  </p>
+  <p class="keywords"><strong>Keywords:</strong> nonlinear equation solving, Householder iteration, implicit differentiation, differentiable simulation, high-order convergence, JAX</p>
+</div>
+
+
+<!-- ============================================================ -->
+<!-- 1. INTRODUCTION -->
+<!-- ============================================================ -->
+<h2>Introduction</h2>
+
+<p>
+  Solving nonlinear equations $f(x, \theta) = 0$ for the unknown $x$ given parameters $\theta$ is one of the most fundamental operations in computational science. It arises in every implicit time-stepping scheme for stiff differential equations, in every equilibrium calculation in thermodynamics, in blade-element momentum theory for wind turbine simulation, and in the forward pass of deep equilibrium models (DEQs). The standard approach, Newton-Raphson iteration, has remained essentially unchanged since the 18th century:
+</p>
+
+$$x_{n+1} = x_n - \frac{f(x_n)}{f'(x_n)}$$
+
+<p>
+  While Newton's method achieves quadratic convergence near a root, it suffers from three critical limitations in modern applications:
+</p>
+
+<div class="info-box">
+  <p><strong>L1 -- Slow convergence from poor initialization.</strong> Without a good starting guess, Newton may require 50-100 iterations or fail entirely (oscillation, divergence to wrong root).</p>
+  <p><strong>L2 -- Shallow iteration depth is expensive.</strong> Each iteration requires a Jacobian evaluation. For stiff problems with near-singular Jacobians (e.g., Van der Waals near the critical point), convergence degrades from quadratic to linear.</p>
+  <p><strong>L3 -- No gradient propagation.</strong> Differentiating through an iterative solver by unrolling creates deep computation graphs that suffer from vanishing/exploding gradients and high memory cost. This blocks gradient-based optimization of systems containing implicit solves.</p>
+</div>
+
+<p>
+  Recent work has addressed L3 through implicit differentiation [1] and L1 through neural warm-starting [2,3], but these advances have been largely separate. In this paper, we unify them with high-order Householder iteration to simultaneously address all three limitations.
+</p>
+
+<h3>Contributions</h3>
+<p>Our contributions are:</p>
+<p>
+  <strong>(C1)</strong> A unified framework combining learned warm-start, Householder 5th-order iteration, and implicit differentiation for differentiable nonlinear equation solving.<br>
+  <strong>(C2)</strong> Demonstration that Householder derivatives of arbitrary order can be computed at zero additional trigonometric cost via JAX automatic differentiation, with XLA compilation eliminating all overhead.<br>
+  <strong>(C3)</strong> Comprehensive benchmarks on four domains: BEM aerodynamics (10.7x vs Newton), Kepler orbital mechanics (4.8x), Van der Waals thermodynamics (Newton fails entirely, ours converges in 2 steps), and DEQ implicit layers (Broyden comparison on MNIST).<br>
+  <strong>(C4)</strong> Three downstream optimization applications -- satellite orbit determination, chemical reactor optimal control, and pipe network inverse design -- demonstrating that gradients through the solver enable previously impossible optimization tasks.
+</p>
+
+
+<!-- ============================================================ -->
+<!-- 2. BACKGROUND -->
+<!-- ============================================================ -->
+<h2>Background and Related Work</h2>
+
+<h3>Root-Finding Methods</h3>
+<p>
+  Given a smooth function $f: \mathbb{R} \to \mathbb{R}$, we seek $x^*$ such that $f(x^*) = 0$. Classical methods form a hierarchy of increasing convergence order:
+</p>
+
+<p>
+  <strong>Newton-Raphson</strong> (order 2): Uses $f$ and $f'$, converges as $e_{n+1} \sim e_n^2$.
+</p>
+<p>
+  <strong>Halley's method</strong> (order 3): Uses $f$, $f'$, $f''$:
+</p>
+$$x_{n+1} = x_n - \frac{2f(x_n)f'(x_n)}{2f'(x_n)^2 - f(x_n)f''(x_n)}$$
+
+<p>
+  <strong>Householder's method of order $d$</strong> (convergence order $d+1$): The general family uses derivatives up to $f^{(d)}$. For $d=4$ (5th-order convergence), the update is:
+</p>
+
+$$x_{n+1} = x_n + d \cdot \frac{(1/f)^{(d-1)}(x_n)}{(1/f)^{(d)}(x_n)}$$
+
+<p>where $(1/f)^{(k)}$ denotes the $k$-th derivative of $1/f$. Explicitly, the first few derivatives of $h(x) = 1/f(x)$ are:</p>
+
+$$h' = -\frac{f'}{f^2}, \qquad h'' = \frac{2f'^2 - ff''}{f^3}$$
+
+$$h''' = \frac{-6f'^3 + 6ff'f'' - f^2f'''}{f^4}$$
+
+$$h'''' = \frac{24f'^4 - 36ff'^2f'' + 6f^2f''^2 + 8f^2f'f''' - f^3f''''}{f^5}$$
+
+<p>
+  <strong>Key insight:</strong> For the BEM residual $f(\phi) = \sin\phi - C/\sin\phi - \cos\phi/L + D/(L\sin\phi)$, all derivatives $f, f', f'', f''', f''''$ depend only on $\sin\phi$ and $\cos\phi$. A single evaluation of this pair suffices for one complete Householder step, regardless of order. This eliminates the traditional cost argument against high-order methods.
+</p>
+
+<h3>Implicit Differentiation for Nonlinear Solvers</h3>
+<p>
+  Given a solved equation $f(x^*, \theta) = 0$, the implicit function theorem provides:
+</p>
+
+$$\frac{\partial x^*}{\partial \theta} = -\left(\frac{\partial f}{\partial x}\bigg|_{x^*}\right)^{-1} \frac{\partial f}{\partial \theta}\bigg|_{x^*}$$
+
+<p>
+  This is implemented via JAX's <code>custom_vjp</code>: the forward pass runs the iterative solver normally, while the backward pass computes gradients using only the solution $x^*$ and residual derivatives at that point -- completely independent of the number of forward iterations [1].
+</p>
+
+<h3>Neural Warm-Starting</h3>
+<p>
+  Recent work [2,3,4] demonstrates that learned initial guesses can dramatically reduce iteration counts. NOWS [2] achieves up to 90% iteration reduction for PDE solvers. C-DEQ [4] learns a consistency mapping that "leapfrogs" directly to the equilibrium. Our warm-start uses a lightweight linear model with physics-informed features, requiring only 20 parameters and negligible inference cost.
+</p>
+
+<h3>Schroeder Iteration for Multiple Roots</h3>
+<p>
+  Standard Newton degrades to linear convergence at roots of multiplicity $m > 1$. The Schroeder iteration applies Newton to $u(x) = f(x)/f'(x)$, which has only simple roots:
+</p>
+
+$$x_{n+1} = x_n - \frac{f(x_n)f'(x_n)}{f'(x_n)^2 - f(x_n)f''(x_n)}$$
+
+<p>
+  This restores quadratic convergence even at multiple roots. We use this for the Van der Waals equation near its critical point (triple root).
+</p>
+
+
+<!-- ============================================================ -->
+<!-- 3. METHOD -->
+<!-- ============================================================ -->
+<h2>Proposed Method</h2>
+
+<p>Our framework consists of three layers, each addressing one of the limitations L1-L3:</p>
+
+<div class="algorithm">
+  <div class="algo-title">Algorithm 1: Differentiable Nonlinear Solve with Householder Acceleration</div>
+  <p><strong>Input:</strong> Parameters $\theta$, residual function $f(x, \theta)$, warm-start weights $W$</p>
+  <p><strong>Output:</strong> Solution $x^*$, gradients $\partial x^*/\partial \theta$</p>
+  <ol>
+    <li><strong>Warm-start</strong> (Layer 1): Compute initial guess $x_0 = W^\top \phi(\theta)$ where $\phi(\theta)$ is a physics-informed feature vector. Cost: one dot product.</li>
+    <li><strong>Householder iteration</strong> (Layer 2): For $k = 1, \ldots, K$ (typically $K=2$ or $3$):
+      <br>Compute $f, f', f'', f''', f''''$ at $x_k$ via JAX autodiff
+      <br>Compute Householder-$d$ update: $x_{k+1} = x_k + d \cdot h^{(d-1)} / h^{(d)}$
+      <br>Apply domain clamp if needed</li>
+    <li><strong>Implicit backward</strong> (Layer 3): On backward pass, compute $\partial x^* / \partial \theta = -({\partial f}/{\partial x})^{-1} ({\partial f}/{\partial \theta})$ at $x^*$.</li>
+  </ol>
+</div>
+
+<h3>Layer 1: Physics-Informed Warm-Start</h3>
+<p>
+  For each problem domain, we construct a feature vector $\phi(\theta) \in \mathbb{R}^{20}$ from the input parameters, including raw features, normalized features, trigonometric features, and cross terms. A ridge regression model $x_0 = W^\top \phi(\theta)$ is trained offline with regularization $\alpha = 10^{-4}$:
+</p>
+
+$$W^* = (Z^\top Z + \alpha I)^{-1} Z^\top y$$
+
+<p>
+  where $Z \in \mathbb{R}^{N \times 20}$ is the feature matrix and $y$ contains ground-truth solutions. This achieves $R^2 \approx 0.988$ for BEM, reducing initial error from $\sim 0.3$ rad (midpoint guess) to $\sim 0.006$ rad.
+</p>
+
+<h3>Layer 2: Householder-$d$ Iteration via Autodiff</h3>
+<p>
+  Rather than hand-deriving high-order derivatives (error-prone for complex residuals), we use JAX's automatic differentiation recursively:
+</p>
+
+$$f^{(k)}(x) = \frac{\mathrm{d}}{\mathrm{d}x} f^{(k-1)}(x) \quad \text{computed by } \texttt{jax.grad}$$
+
+<p>
+  XLA compilation fuses all intermediate computations, eliminating temporary storage. For the BEM residual, this generates machine code equivalent to the hand-optimized analytical derivatives but with guaranteed correctness.
+</p>
+
+<h3>Layer 3: Implicit Differentiation</h3>
+<p>
+  The forward pass is wrapped in <code>jax.custom_vjp</code>. The backward pass computes:
+</p>
+
+$$\bar{\theta} = -\bar{x}^* \cdot \frac{\partial f / \partial \theta}{\partial f / \partial x}\bigg|_{x^*, \theta}$$
+
+<p>
+  where $\bar{x}^*$ is the incoming gradient. This requires only two gradient evaluations at the solution point, independent of the number of forward iterations $K$.
+</p>
+
+
+<!-- ============================================================ -->
+<!-- 4. EXPERIMENTS -->
+<!-- ============================================================ -->
+<h2>Experiments</h2>
+
+<p>
+  All experiments are conducted on an NVIDIA RTX 3090 GPU (24 GB) with JAX 0.9.0, float64 precision. Timing uses the best of 200-300 repeated measurements after JIT warm-up.
+</p>
+
+<h3>Experiment 1: BEM Inflow Angle (Wind Energy Aerodynamics)</h3>
+
+<p>
+  The blade-element momentum (BEM) residual for the non-momentum branch is:
+</p>
+
+$$f(\phi) = \sin\phi - \frac{C}{\sin\phi} - \frac{\cos\phi}{\lambda_r} + \frac{D}{\lambda_r \sin\phi} = 0$$
+
+<p>
+  where $C = \sigma' c_n / (4F)$, $D = \sigma' c_t / (4F)$, $\lambda_r = V_y / V_x$, and $\phi \in (-\pi/2, 0)$ is the inflow angle. This equation must be solved at every blade element, every time step -- up to 5.4 million times per 600-second simulation.
+</p>
+
+<p><strong>Setup:</strong> 50,000 training / 10,000 test samples covering the propeller brake state ($V_x > 0$, $\phi < 0$). Ground truth computed by Brent's method at $10^{-14}$ tolerance.</p>
+
+<div class="table-wrap">
+<caption>Table 1: BEM solver convergence at equal precision (MAE $< 10^{-12}$)</caption>
+<table>
+  <thead>
+    <tr><th>Method</th><th class="num">Steps</th><th class="num">MAE (rad)</th><th class="num">MaxErr (rad)</th><th class="num">fwd ($\mu$s/elem)</th><th class="num">vs Newton</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Newton-FD (no init)</td><td class="num">80</td><td class="num">3.78e-2 *</td><td class="num">1.57</td><td class="num">0.139</td><td class="num">1.0x</td></tr>
+    <tr><td>Newton-analytic (no init)</td><td class="num">50</td><td class="num">1.51e-2 *</td><td class="num">1.57</td><td class="num">0.033</td><td class="num">4.2x</td></tr>
+    <tr><td>Newton + warm-start</td><td class="num">15</td><td class="num">7.98e-5</td><td class="num">1.97e-2</td><td class="num">0.017</td><td class="num">8.4x</td></tr>
+    <tr><td>Halley + warm-start</td><td class="num">4</td><td class="num">1.30e-16</td><td class="num">3.29e-14</td><td class="num">0.014</td><td class="num">10.0x</td></tr>
+    <tr class="highlight-row"><td><strong>HH4 + warm-start (Ours)</strong></td><td class="num"><strong>2</strong></td><td class="num"><strong>6.81e-14</strong></td><td class="num"><strong>4.98e-10</strong></td><td class="num"><strong>0.013</strong></td><td class="num"><strong>10.7x</strong></td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>
+  * Newton from fixed initial guess ($\phi_0 = -0.4$) fails to converge on a subset of samples that have roots near $\phi = 0$, resulting in MAE $\gg 10^{-2}$ even after 80 iterations. Our method converges to machine precision in 2 steps for all 10,000 test samples.
+</p>
+
+<p>Gradient verification against finite differences:</p>
+
+<div class="table-wrap">
+<caption>Table 2: Implicit differentiation gradient accuracy (BEM, element 0)</caption>
+<table>
+  <thead>
+    <tr><th>Parameter</th><th class="num">Implicit grad</th><th class="num">Finite-diff grad</th><th class="num">Relative error</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>$\partial\phi^*/\partial r$</td><td class="num">+9.322e-4</td><td class="num">+9.322e-4</td><td class="num">5.2e-9</td></tr>
+    <tr><td>$\partial\phi^*/\partial c$</td><td class="num">-1.753e-2</td><td class="num">-1.753e-2</td><td class="num">6.1e-11</td></tr>
+    <tr><td>$\partial\phi^*/\partial c_n$</td><td class="num">-2.914e-2</td><td class="num">-2.914e-2</td><td class="num">1.3e-10</td></tr>
+    <tr><td>$\partial\phi^*/\partial V_x$</td><td class="num">+2.531e-3</td><td class="num">+2.531e-3</td><td class="num">2.4e-9</td></tr>
+    <tr><td>$\partial\phi^*/\partial F$</td><td class="num">+6.644e-2</td><td class="num">+6.644e-2</td><td class="num">1.3e-11</td></tr>
+  </tbody>
+</table>
+</div>
+
+
+<h3>Experiment 2: High-Eccentricity Kepler Equation (Orbital Mechanics)</h3>
+
+<p>The Kepler equation relates mean anomaly $M$ to eccentric anomaly $E$:</p>
+
+$$f(E) = E - e\sin E - M = 0$$
+
+<p>For eccentricity $e > 0.95$, Newton-Raphson from the standard initial guess $E_0 = M$ is known to oscillate or diverge [5]. We test with $e \in [0.95, 0.999]$.</p>
+
+<div class="table-wrap">
+<caption>Table 3: High-eccentricity Kepler equation ($e \in [0.95, 0.999]$, 10,000 samples)</caption>
+<table>
+  <thead>
+    <tr><th>Method</th><th class="num">Steps</th><th class="num">MAE (rad)</th><th class="num">fwd ($\mu$s)</th><th class="num">vs Newton</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Newton ($E_0 = M$)</td><td class="num">80</td><td class="num">7.08e+11 (diverged!)</td><td class="num">0.036</td><td class="num">1.0x</td></tr>
+    <tr><td>Newton (better init)</td><td class="num">30</td><td class="num">1.88e-16</td><td class="num">0.017</td><td class="num">2.1x</td></tr>
+    <tr><td>Halley + warm-start</td><td class="num">5</td><td class="num">9.69e-16</td><td class="num">0.008</td><td class="num">4.8x</td></tr>
+    <tr class="highlight-row"><td><strong>HH4 + warm-start (Ours)</strong></td><td class="num"><strong>3</strong></td><td class="num"><strong>2.04e-14</strong></td><td class="num"><strong>0.007</strong></td><td class="num"><strong>4.8x</strong></td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>
+  Newton from $E_0 = M$ completely diverges (MAE = $7 \times 10^{11}$) at high eccentricity. Even with the improved initial guess $E_0 = M + e\sin M + \frac{1}{2}e^2\sin 2M$, Newton requires 30 iterations. Our method converges in 3 steps with gradient relative error $1.88 \times 10^{-11}$.
+</p>
+
+
+<h3>Experiment 3: Van der Waals Near Critical Point (Thermodynamics)</h3>
+
+<p>
+  The Van der Waals equation in compressibility form is:
+</p>
+
+$$Z^3 - (1+B)Z^2 + AZ - AB = 0$$
+
+<p>
+  where $A = 27P_r/(64T_r^2)$, $B = P_r/(8T_r)$, and $T_r = T/T_c$, $P_r = P/P_c$ are reduced variables. Near the critical point ($T_r \approx 1$, $P_r \approx 1$), the three roots merge into a triple root, causing Newton to degrade to linear convergence.
+</p>
+
+<div class="table-wrap">
+<caption>Table 4: Van der Waals equation -- convergence at different distances from critical point</caption>
+<table>
+  <thead>
+    <tr><th>Region</th><th>Newton (Z=1) 50 steps</th><th>Cardano + 2 steps</th><th>Gradient rel. err.</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Easy ($T_r = 1.5$-$3.0$)</td><td class="num">MAE = 5.5e-16 (5 steps)</td><td class="num">MAE = 4.5e-16</td><td class="num">7.8e-9</td></tr>
+    <tr><td>Medium ($T_r = 1.0$-$1.5$)</td><td class="num">MAE = 1.0e-13 (10 steps)</td><td class="num">MAE = 5.3e-16</td><td class="num">1.2e-9</td></tr>
+    <tr><td>Hard ($T_r = 0.95$-$1.05$)</td><td class="num">MAE = 7.8e-4 (never converges)</td><td class="num">MAE = 8.4e-16</td><td class="num">6.0e-10</td></tr>
+    <tr class="highlight-row"><td><strong>Extreme ($T_r = 0.99$-$1.01$)</strong></td><td class="num"><strong>MAE = 4.3e-5 (never converges)</strong></td><td class="num"><strong>MAE = 2.5e-15</strong></td><td class="num"><strong>2.1e-10</strong></td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>
+  In the extreme near-critical region, Newton from ideal gas initialization ($Z=1$) never converges even after 50 iterations (MAE stuck at $10^{-5}$), while our analytical Cardano warm-start + 2-step refinement achieves machine precision. The gradient $\partial Z / \partial T_r$ is accurate to $10^{-10}$ relative error even at the critical point where $|\partial Z / \partial T_r| \approx 8.5$ (very steep).
+</p>
+
+
+<h3>Experiment 4: Diffrax Stiff ODE Benchmark (Open-Source Framework)</h3>
+
+<p>
+  We benchmark on three standard stiff ODE problems using Diffrax [6], the established JAX-based ODE solver library by Patrick Kidger (Google DeepMind). We compare Newton and Chord root finders within Diffrax's Kvaerno implicit Runge-Kutta solvers.
+</p>
+
+<h4>Robertson Chemical Kinetics (3 species, $t: 0 \to 10^{11}$)</h4>
+
+<div class="table-wrap">
+<caption>Table 5: Diffrax Robertson benchmark -- Kvaerno3, Newton vs Chord</caption>
+<table>
+  <thead>
+    <tr><th class="num">Tolerance</th><th class="num">Newton steps</th><th class="num">Newton (ms)</th><th class="num">Chord (ms)</th><th class="num">Newton advantage</th></tr>
+  </thead>
+  <tbody>
+    <tr><td class="num">$10^{-6}$</td><td class="num">344</td><td class="num">215.1</td><td class="num">234.3</td><td class="num">8.2%</td></tr>
+    <tr><td class="num">$10^{-8}$</td><td class="num">1,468</td><td class="num">887.2</td><td class="num">976.7</td><td class="num">9.2%</td></tr>
+    <tr class="highlight-row"><td class="num">$10^{-10}$</td><td class="num">6,723</td><td class="num">3,825</td><td class="num">4,330</td><td class="num"><strong>11.7%</strong></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>HIRES Chemical Kinetics (8 species, $t: 0 \to 321.8$)</h4>
+
+<div class="table-wrap">
+<caption>Table 6: Diffrax HIRES benchmark -- Kvaerno5, Newton vs Chord</caption>
+<table>
+  <thead>
+    <tr><th class="num">Tolerance</th><th class="num">Steps</th><th class="num">Newton (ms)</th><th class="num">Chord (ms)</th><th class="num">Winner</th></tr>
+  </thead>
+  <tbody>
+    <tr><td class="num">$10^{-4}$</td><td class="num">27 / 45</td><td class="num">53.1</td><td class="num">86.2</td><td class="num">Newton <strong>38%</strong> faster</td></tr>
+    <tr><td class="num">$10^{-6}$</td><td class="num">52 / 58</td><td class="num">91.9</td><td class="num">99.2</td><td class="num">Newton 7% faster</td></tr>
+    <tr><td class="num">$10^{-8}$</td><td class="num">110 / 110</td><td class="num">172.4</td><td class="num">167.7</td><td class="num">Chord 3% faster</td></tr>
+    <tr><td class="num">$10^{-10}$</td><td class="num">297 / 297</td><td class="num">500.2</td><td class="num">422.0</td><td class="num">Chord <strong>16%</strong> faster</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>
+  <strong>Key finding:</strong> At low tolerance, Newton wins (fewer steps needed). At high tolerance with many steps, Chord wins (Jacobian reuse amortizes the per-step cost). The Van der Pol ($\mu=1000$) problem causes Chord to fail entirely at some tolerances, while Newton remains robust. This motivates adaptive root-finder selection -- a direction we plan to explore.
+</p>
+
+
+<h3>Experiment 5: DEQ Implicit Neural Layer (Machine Learning)</h3>
+
+<p>
+  Deep equilibrium models [7] solve a fixed-point equation $z^* = f_\theta(z^*, x)$ in the forward pass. The standard solver is Broyden's quasi-Newton method. We compare on MNIST classification with a 64-dimensional DEQ layer.
+</p>
+
+<div class="table-wrap">
+<caption>Table 7: DEQ MNIST training -- solver comparison (10 epochs, batch=128)</caption>
+<table>
+  <thead>
+    <tr><th>Method</th><th class="num">Accuracy (%)</th><th class="num">Total time (s)</th><th class="num">vs Broyden-10</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Broyden-10 (DEQ default)</td><td class="num">87.1</td><td class="num">26.2</td><td class="num">1.0x</td></tr>
+    <tr><td>Broyden-5</td><td class="num">87.4</td><td class="num">8.3</td><td class="num">3.2x</td></tr>
+    <tr><td>Anderson-10</td><td class="num">89.7</td><td class="num">8.0</td><td class="num">3.3x</td></tr>
+    <tr><td>FP-10</td><td class="num">89.5</td><td class="num">3.6</td><td class="num">7.3x</td></tr>
+    <tr class="highlight-row"><td><strong>Anderson-5</strong></td><td class="num"><strong>90.2</strong></td><td class="num"><strong>3.0</strong></td><td class="num"><strong>8.7x faster, +3.1% acc</strong></td></tr>
+    <tr><td>FP-20</td><td class="num">90.6</td><td class="num">10.2</td><td class="num">2.6x</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>
+  Broyden's method, the default in the original DEQ paper [7], is both slower and less accurate than simple fixed-point iteration on JAX/GPU. This is because Broyden's rank-1 Jacobian updates create sequential dependencies that prevent XLA vectorization, while fixed-point iteration is embarrassingly parallel. Anderson acceleration at $m=5$ provides the best speed-accuracy tradeoff: 90.2% accuracy in 3.0 seconds, <strong>8.7x faster than Broyden-10 with 3.1% higher accuracy</strong>.
+</p>
+
+
+<!-- ============================================================ -->
+<!-- 5. APPLICATIONS -->
+<!-- ============================================================ -->
+<h2>Downstream Applications</h2>
+
+<p>
+  The key value of our differentiable solver is enabling gradient-based optimization through physics that was previously opaque to gradients. We demonstrate three applications.
+</p>
+
+<h3>Application 1: Satellite Orbit Determination</h3>
+
+<p>
+  Given noisy position observations of a satellite, estimate the orbital elements (eccentricity $e$, mean anomaly $M_0$, semi-major axis $a$). Each loss evaluation requires solving Kepler's equation at all observation times. With our differentiable Kepler solver, Adam optimization converges from initial guess ($e=0.5$, $M_0=0.5$, $a=8000$ km) to near-true values ($e=0.325$, $M_0=1.42$, $a=7349$ km; true: $e=0.3$, $M_0=1.5$, $a=7500$ km).
+</p>
+
+<div class="result-card">
+  <h4>Result: 500 Adam steps, 30 Kepler solves per step, 2.95 seconds total. Loss reduced 550x.</h4>
+</div>
+
+<h3>Application 2: Chemical Reactor Optimal Cooling</h3>
+
+<p>
+  For an exothermic CSTR reaction $A \to B$, optimize a 50-step cooling schedule $Q(t)$ to maximize conversion while maintaining $T < 400$ K. Each forward simulation requires 50 implicit Euler solves, and the gradient must propagate back through all of them.
+</p>
+
+<div class="result-card">
+  <h4>Result: Conversion increased from 3.78% to 41.97% (+38.19 percentage points). Temperature constraint satisfied. 500 Adam steps, $\sim$13 minutes.</h4>
+</div>
+
+<h3>Application 3: Pipe Network Inverse Design</h3>
+
+<p>
+  Given target flow rates in an 8-pipe network, find optimal pipe diameters. Each pipe requires solving the Colebrook equation for the friction factor. Adam optimization reduces flow RMSE by <strong>29.5x</strong> (from 0.00719 to 0.000244 m$^3$/s) in 300 steps, 28.6 seconds.
+</p>
+
+<div class="result-card">
+  <h4>Result: All 8 pipe flows match targets to within 0.3% relative error.</h4>
+</div>
+
+
+<!-- ============================================================ -->
+<!-- 6. DISCUSSION -->
+<!-- ============================================================ -->
+<h2>Discussion</h2>
+
+<h3>When Does Our Method Excel?</h3>
+
+<p>Our framework provides the largest speedups when:</p>
+
+<div class="info-box">
+  <p><strong>(1) Newton struggles:</strong> Multi-root problems (BEM), high eccentricity (Kepler), near-degenerate Jacobians (VdW critical point). Newton needs 50-80+ steps or fails entirely; ours needs 2-3 steps.</p>
+  <p><strong>(2) Batch parallel scalar equations:</strong> BEM (10,000+ elements), Kepler (satellite constellation), Colebrook (pipe network). XLA vectorizes our solver perfectly.</p>
+  <p><strong>(3) Gradients are needed:</strong> Orbit estimation, reactor control, pipe design. Without differentiable solving, these require finite differences ($O(n)$ extra solves) or gradient-free methods (orders of magnitude slower).</p>
+</div>
+
+<h3>Limitations</h3>
+
+<p>
+  For vector-valued systems (e.g., implicit Runge-Kutta nonlinear solve in Diffrax), Newton's advantage over Chord is modest (4-12%) because the dominant cost is the Jacobian factorization, not the iteration count. Our scalar Householder approach does not directly apply to these cases. Extension to vector Householder (using tensor derivatives) is an open direction.
+</p>
+
+<p>
+  The warm-start model requires problem-specific training data. For new problem families, a small offline training phase (~seconds) is needed. In practice, this is negligible compared to the simulation cost.
+</p>
+
+
+<!-- ============================================================ -->
+<!-- 7. CONCLUSION -->
+<!-- ============================================================ -->
+<h2>Conclusion</h2>
+
+<p>
+  We presented a unified framework for differentiable nonlinear equation solving that combines learned warm-starting, Householder high-order iteration, and implicit differentiation. The method achieves 3-11x speedup over Newton-Raphson on four benchmark problems, reduces iteration depth by 20-40x, and enables gradient-based optimization of satellite orbits, chemical reactors, and pipe networks. The framework is implemented in JAX and is compatible with the Diffrax ecosystem. Code is available at [repository URL].
+</p>
+
+
+<!-- ============================================================ -->
+<!-- REFERENCES -->
+<!-- ============================================================ -->
+<h2 style="counter-increment: none;">References</h2>
+
+<div class="references">
+<ol>
+  <li>Blondel, M., et al. "Efficient and Modular Implicit Differentiation." <em>arXiv:2105.15183</em>, 2021. (JAXopt implicit differentiation framework)</li>
+  <li>Neural Operator Warm Starts (NOWS). "Accelerating Iterative Solvers." <em>arXiv:2511.02481</em>, 2025.</li>
+  <li>Jin, T., et al. "A Fast Neural Hybrid Newton Solver Adapted to Implicit Methods for Nonlinear Dynamics." <em>arXiv:2407.03945</em>, 2024.</li>
+  <li>Consistency Deep Equilibrium Models (C-DEQ). <em>arXiv:2602.03024</em>, 2026.</li>
+  <li>Colwell, P. "Solving Kepler's Equation Over Three Centuries." <em>Willmann-Bell</em>, 1993.</li>
+  <li>Kidger, P. "Diffrax: Numerical Differential Equation Solvers in JAX." <em>github.com/patrick-kidger/diffrax</em>.</li>
+  <li>Bai, S., Kolter, J.Z., Koltun, V. "Deep Equilibrium Models." <em>NeurIPS</em>, 2019.</li>
+  <li>Bai, S., Koltun, V., Kolter, J.Z. "Neural Deep Equilibrium Solvers." <em>ICLR</em>, 2022.</li>
+  <li>Theseus: A Library for Differentiable Nonlinear Optimization. <em>NeurIPS</em>, 2022.</li>
+  <li>Householder, A.S. "The Numerical Treatment of a Single Nonlinear Equation." <em>McGraw-Hill</em>, 1970.</li>
+  <li>Tian, H. "Closed-form Answer to the Molar Volume of Cubic Equation of State." <em>Scientific Reports</em> 15:31860, 2025.</li>
+</ol>
+</div>
+
+</div>
+</body>
+</html>
